@@ -1,0 +1,254 @@
+<div class="min-h-screen w-full px-4 py-8 sm:py-12 transition-colors" [ngStyle]="backgroundStyle()">
+  <div class="mx-auto max-w-2xl" [ngStyle]="fontStyle()">
+    @if (loading()) {
+      <div class="rounded-3xl bg-white/95 p-10 text-center shadow-xl">
+        <div class="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
+        <p class="mt-3 text-sm font-medium text-slate-600">Loading form...</p>
+      </div>
+    } @else if (loadError()) {
+      <div class="rounded-3xl bg-white p-10 text-center shadow-xl">
+        <h1 class="text-xl font-bold text-slate-900">Form Unavailable</h1>
+        <p class="mt-2 text-sm text-slate-500">{{ loadError() }}</p>
+        <a routerLink="/" class="mt-6 inline-block rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white">
+          Go to FormCraft Studio
+        </a>
+      </div>
+    } @else if (submitted() && form()) {
+      <div [class]="cardClasses() + ' overflow-hidden p-8 sm:p-10 text-center'" [ngStyle]="cardInlineStyle()">
+        <div
+          class="mx-auto flex h-14 w-14 items-center justify-center rounded-full text-white shadow-lg"
+          [style.backgroundColor]="theme().accentColor">
+          <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <h1 class="mt-5 text-2xl font-bold">Response Recorded!</h1>
+        <p class="mt-2 text-sm opacity-80">
+          Thank you for submitting <span class="font-semibold">{{ form()!.title }}</span>.
+          @if (respondentEmail) {
+            A record is tied to <span class="font-semibold">{{ respondentEmail }}</span>.
+          }
+        </p>
+        <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            (click)="submitAnother()"
+            class="rounded-xl border px-4 py-2.5 text-sm font-semibold transition hover:opacity-85"
+            [style.borderColor]="theme().accentColor"
+            [style.color]="theme().accentColor">
+            Submit Another Response
+          </button>
+          <a [routerLink]="['/builder', form()!.id, 'results']"
+             class="rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110"
+             [style.backgroundColor]="theme().accentColor">
+            View Results Dashboard
+          </a>
+        </div>
+      </div>
+    } @else if (form()) {
+      <form (ngSubmit)="submit()" class="space-y-5">
+        <!-- Form Header Card -->
+        <div [class]="cardClasses() + ' overflow-hidden'" [ngStyle]="cardInlineStyle()">
+          @if (theme().bannerUrl) {
+            <div class="relative h-44 w-full overflow-hidden sm:h-52">
+              <img [src]="theme().bannerUrl" alt="Form banner" class="h-full w-full object-cover" />
+              <div
+                class="absolute inset-0"
+                [style.backgroundColor]="'rgba(15, 23, 42, ' + theme().bannerOverlayOpacity + ')'">
+              </div>
+            </div>
+          } @else {
+            <div class="h-2.5 w-full" [style.backgroundColor]="theme().accentColor"></div>
+          }
+
+          <div class="p-6 sm:p-8">
+            <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ form()!.title }}</h1>
+            @if (form()!.description) {
+              <p class="mt-2.5 whitespace-pre-line text-sm leading-relaxed" [style.color]="theme().mutedTextColor">
+                {{ form()!.description }}
+              </p>
+            }
+            <div class="mt-4 flex flex-wrap items-center gap-3 text-xs" [style.color]="theme().mutedTextColor">
+              <span class="inline-flex items-center gap-1 text-rose-500 font-medium">* Indicates required field</span>
+              @if (form()!.collectEmail) {
+                <span class="rounded-full px-2.5 py-0.5 font-medium"
+                      [style.backgroundColor]="theme().accentColor + '1A'"
+                      [style.color]="theme().accentColor">
+                  Email collection enabled
+                </span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Mandatory Email Collection Card -->
+        @if (form()!.collectEmail) {
+          <div [class]="cardClasses() + ' p-6'" [ngStyle]="cardInlineStyle()">
+            <label class="block text-sm font-semibold">
+              Your Email Address <span class="text-rose-500">*</span>
+            </label>
+            <p class="mt-1 text-xs" [style.color]="theme().mutedTextColor">
+              Used to identify your submission in the form analytics breakdown.
+            </p>
+            <input
+              type="email"
+              [(ngModel)]="respondentEmail"
+              name="respondentEmail"
+              placeholder="name@example.com"
+              [class]="'mt-3 w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition ' + inputClasses()"
+            />
+            @if (fieldErrors()['respondentEmail']) {
+              <p class="mt-2 text-xs font-medium text-rose-500">{{ fieldErrors()['respondentEmail'] }}</p>
+            }
+          </div>
+        }
+
+        <!-- Question Cards -->
+        @for (q of form()!.questions; track q.id || $index) {
+          <div [class]="cardClasses() + ' p-6'" [ngStyle]="cardInlineStyle()">
+            <div class="flex items-start justify-between gap-3">
+              <label class="text-base font-semibold leading-snug">
+                {{ q.questionText }}
+                @if (q.required) {
+                  <span class="ml-1 text-rose-500">*</span>
+                }
+              </label>
+            </div>
+
+            @if (q.id) {
+              <div class="mt-4">
+                @switch (q.type) {
+                  @case ('SHORT_TEXT') {
+                    <input
+                      type="text"
+                      [(ngModel)]="singleAnswers[q.id]"
+                      [name]="'q_' + q.id"
+                      placeholder="Your answer"
+                      [class]="'w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition ' + inputClasses()"
+                    />
+                  }
+                  @case ('EMAIL') {
+                    <input
+                      type="email"
+                      [(ngModel)]="singleAnswers[q.id]"
+                      [name]="'q_' + q.id"
+                      placeholder="email@domain.com"
+                      [class]="'w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition ' + inputClasses()"
+                    />
+                  }
+                  @case ('LONG_TEXT') {
+                    <textarea
+                      rows="4"
+                      [(ngModel)]="singleAnswers[q.id]"
+                      [name]="'q_' + q.id"
+                      placeholder="Write your detailed response..."
+                      [class]="'w-full rounded-xl border px-4 py-3 text-sm outline-none transition ' + inputClasses()"></textarea>
+                  }
+                  @case ('DROPDOWN') {
+                    <select
+                      [(ngModel)]="singleAnswers[q.id]"
+                      [name]="'q_' + q.id"
+                      [class]="'w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition ' + inputClasses()">
+                      <option value="">Choose an option...</option>
+                      @for (opt of q.options; track opt) {
+                        <option [value]="opt">{{ opt }}</option>
+                      }
+                    </select>
+                  }
+                  @case ('MCQ') {
+                    <div class="space-y-2.5">
+                      @for (opt of q.options; track opt) {
+                        <label
+                          class="flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm transition"
+                          [style.borderColor]="singleAnswers[q.id] === opt ? theme().accentColor : (darkSurface() ? '#3f3f46' : '#e2e8f0')"
+                          [style.backgroundColor]="singleAnswers[q.id] === opt ? theme().accentColor + '14' : 'transparent'">
+                          <input
+                            type="radio"
+                            [name]="'q_' + q.id"
+                            [value]="opt"
+                            [(ngModel)]="singleAnswers[q.id]"
+                            class="h-4 w-4"
+                            [style.accentColor]="theme().accentColor"
+                          />
+                          <span>{{ opt }}</span>
+                        </label>
+                      }
+                    </div>
+                  }
+                  @case ('CHECKBOX') {
+                    <div class="space-y-2.5">
+                      @for (opt of q.options; track opt) {
+                        <label
+                          class="flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm transition"
+                          [style.borderColor]="checkboxAnswers[q.id][opt] ? theme().accentColor : (darkSurface() ? '#3f3f46' : '#e2e8f0')"
+                          [style.backgroundColor]="checkboxAnswers[q.id][opt] ? theme().accentColor + '14' : 'transparent'">
+                          <input
+                            type="checkbox"
+                            [(ngModel)]="checkboxAnswers[q.id][opt]"
+                            [name]="'q_' + q.id + '_' + opt"
+                            class="h-4 w-4 rounded"
+                            [style.accentColor]="theme().accentColor"
+                          />
+                          <span>{{ opt }}</span>
+                        </label>
+                      }
+                    </div>
+                  }
+                  @case ('RATING_1_TO_5') {
+                    <div class="flex flex-wrap items-center gap-2.5">
+                      @for (star of [1, 2, 3, 4, 5]; track star) {
+                        <button
+                          type="button"
+                          (mouseenter)="hoverRating[q.id] = star"
+                          (mouseleave)="hoverRating[q.id] = 0"
+                          (click)="setRating(q.id, star)"
+                          class="flex h-11 w-11 items-center justify-center rounded-xl border text-base font-bold transition"
+                          [style.borderColor]="(hoverRating[q.id] || getRating(q.id)) >= star ? theme().accentColor : (darkSurface() ? '#3f3f46' : '#e2e8f0')"
+                          [style.backgroundColor]="getRating(q.id) >= star ? theme().accentColor : 'transparent'"
+                          [style.color]="getRating(q.id) >= star ? '#ffffff' : theme().textColor">
+                          {{ star }}
+                        </button>
+                      }
+                      <span class="ml-2 text-xs" [style.color]="theme().mutedTextColor">
+                        {{ getRating(q.id) ? getRating(q.id) + ' / 5 selected' : 'Select 1 (Low) to 5 (High)' }}
+                      </span>
+                    </div>
+                  }
+                }
+              </div>
+
+              @if (fieldErrors()['question_' + q.id]) {
+                <p class="mt-2.5 text-xs font-medium text-rose-500">{{ fieldErrors()['question_' + q.id] }}</p>
+              }
+            }
+          </div>
+        }
+
+        @if (submitError()) {
+          <div class="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700 shadow-sm">
+            {{ submitError() }}
+          </div>
+        }
+
+        <div class="flex items-center justify-between pt-2">
+          <button
+            type="submit"
+            [disabled]="submitting()"
+            class="inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-sm font-semibold text-white shadow-lg transition hover:brightness-110 disabled:opacity-60"
+            [style.backgroundColor]="theme().accentColor">
+            @if (submitting()) {
+              <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+              <span>Submitting...</span>
+            } @else {
+              <span>Submit Response</span>
+            }
+          </button>
+
+          <a routerLink="/" class="text-xs font-medium text-white/80 underline-offset-4 hover:underline">
+            Built with FormCraft AI
+          </a>
+        </div>
+      </form>
+    }
+  </div>
+</div>

@@ -1,0 +1,198 @@
+<div class="min-h-screen bg-slate-50 text-slate-900">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <span class="text-lg font-bold tracking-tight text-slate-900">FormCraft AI</span>
+          <span class="ml-2 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">Studio</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <a routerLink="/builder"
+           class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          New Form
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero AI Prompt Studio Launcher -->
+  <section class="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-900 py-12 text-white">
+    <div class="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-blue-500/20 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-24 right-0 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl"></div>
+
+    <div class="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+      <div class="mx-auto max-w-3xl text-center">
+        <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-medium text-blue-100 backdrop-blur-sm">
+          <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+          Powered by Gemini AI + Canva-Style Visual Customizer
+        </div>
+        <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
+          Describe your form. Style it like a studio. Analyze every email.
+        </h1>
+        <p class="mt-3 text-sm text-slate-300 sm:text-base">
+          Generate structured forms in seconds with Gemini, customize gradients, banners &amp; typography live, and inspect responses with Chart.js analytics.
+        </p>
+
+        <form (ngSubmit)="launchAiWithPrompt()" class="mt-7 flex flex-col gap-3 sm:flex-row">
+          <input
+            type="text"
+            [(ngModel)]="quickPrompt"
+            name="quickPrompt"
+            placeholder="Describe a form, e.g. College hackathon registration form..."
+            class="flex-1 rounded-2xl border border-white/20 bg-white/10 px-5 py-3.5 text-sm text-white placeholder-slate-300 backdrop-blur-md transition focus:border-blue-400 focus:bg-white/15 focus:outline-none"
+          />
+          <button
+            type="submit"
+            class="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-500 to-violet-500 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/30 transition hover:brightness-110">
+            <span>Generate with AI</span>
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </button>
+        </form>
+
+        <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-300">
+          <span>Try:</span>
+          @for (sample of ['College hackathon registration form', 'Event feedback survey', 'Startup beta user onboarding']; track sample) {
+            <button
+              type="button"
+              (click)="quickPrompt = sample; launchAiWithPrompt()"
+              class="rounded-full border border-white/15 bg-white/5 px-3 py-1 transition hover:bg-white/15">
+              {{ sample }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Forms Workspace -->
+  <main class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-xl font-bold text-slate-900">Your Forms</h2>
+        <p class="text-sm text-slate-500">Edit design, share public links, or inspect per-email responses &amp; analytics.</p>
+      </div>
+      <button
+        type="button"
+        (click)="loadForms()"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+        Refresh
+      </button>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        <p class="font-semibold">Backend Connection Notice</p>
+        <p class="mt-1">{{ errorMessage() }}</p>
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        @for (item of [1, 2, 3]; track item) {
+          <div class="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white p-5">
+            <div class="h-28 rounded-xl bg-slate-200"></div>
+            <div class="mt-4 h-5 w-2/3 rounded bg-slate-200"></div>
+            <div class="mt-2 h-4 w-full rounded bg-slate-100"></div>
+            <div class="mt-6 h-9 rounded-xl bg-slate-100"></div>
+          </div>
+        }
+      </div>
+    } @else if (forms().length === 0) {
+      <div class="rounded-3xl border-2 border-dashed border-slate-200 bg-white p-12 text-center">
+        <h3 class="text-lg font-semibold text-slate-900">No forms yet</h3>
+        <p class="mt-1 text-sm text-slate-500">Start by describing a form above or opening a blank studio canvas.</p>
+        <a routerLink="/builder"
+           class="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700">
+          Create First Form
+        </a>
+      </div>
+    } @else {
+      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        @for (form of forms(); track form.id) {
+          <article class="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+            <!-- Theme Thumbnail Preview -->
+            <div class="relative h-32 w-full overflow-hidden p-4" [ngStyle]="previewBgStyle(form)">
+              @if (themeOf(form).bannerUrl) {
+                <img
+                  [src]="themeOf(form).bannerUrl"
+                  alt=""
+                  class="absolute inset-0 h-full w-full object-cover"
+                />
+                <div
+                  class="absolute inset-0"
+                  [style.backgroundColor]="'rgba(15, 23, 42, ' + themeOf(form).bannerOverlayOpacity + ')'">
+                </div>
+              }
+              <div class="relative flex items-start justify-between">
+                <span class="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-slate-800 shadow-sm backdrop-blur-sm">
+                  {{ themeOf(form).fontFamily }} · {{ form.questionCount }} Qs
+                </span>
+                <span class="rounded-full bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+                  {{ form.responseCount }} {{ form.responseCount === 1 ? 'response' : 'responses' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Card Content -->
+            <div class="flex flex-1 flex-col p-5">
+              <h3 class="line-clamp-1 text-base font-bold text-slate-900">{{ form.title }}</h3>
+              <p class="mt-1.5 line-clamp-2 min-h-[2.5rem] text-xs leading-relaxed text-slate-500">
+                {{ form.description || 'No description provided.' }}
+              </p>
+
+              <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-400">
+                <span class="truncate font-mono">/forms/{{ form.slug }}</span>
+                <span>{{ form.createdAt | date: 'mediumDate' }}</span>
+              </div>
+
+              <!-- Actions -->
+              <div class="mt-4 grid grid-cols-2 gap-2">
+                <a [routerLink]="['/builder', form.id]"
+                   class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
+                  Edit Studio
+                </a>
+                <a [routerLink]="['/builder', form.id, 'results']"
+                   class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100">
+                  Results ({{ form.responseCount }})
+                </a>
+              </div>
+
+              <div class="mt-2 flex items-center justify-between gap-2">
+                <a [routerLink]="['/forms', form.slug]"
+                   class="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-center text-xs font-medium text-slate-600 transition hover:bg-slate-50">
+                  Open Public Form
+                </a>
+                <button
+                  type="button"
+                  (click)="copyShareUrl(form.slug, $event)"
+                  class="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50">
+                  {{ copiedSlug() === form.slug ? 'Copied!' : 'Copy Link' }}
+                </button>
+                <button
+                  type="button"
+                  (click)="deleteForm(form, $event)"
+                  title="Delete form"
+                  class="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:border-rose-200 hover:bg-rose-50">
+                  Del
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </main>
+</div>

@@ -1,0 +1,415 @@
+<div class="min-h-screen bg-slate-50 text-slate-900">
+  <!-- Studio Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-md sm:px-6">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a routerLink="/"
+           class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-50"
+           title="Back to All Forms">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </a>
+        <div>
+          <h1 class="max-w-xs truncate text-sm font-bold text-slate-900 sm:max-w-md sm:text-base">
+            {{ analytics()?.formTitle || 'Form Results & Analytics' }}
+          </h1>
+          @if (analytics()?.slug) {
+            <p class="font-mono text-[11px] text-slate-400">/forms/{{ analytics()!.slug }}</p>
+          }
+        </div>
+      </div>
+
+      <!-- Studio Mode Switch -->
+      <div class="flex items-center rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+        <a [routerLink]="['/builder', formId()]"
+           class="rounded-lg px-3.5 py-1.5 text-slate-600 transition hover:text-slate-900">
+          Studio Editor
+        </a>
+        <span class="rounded-lg bg-white px-3.5 py-1.5 text-slate-900 shadow-sm">
+          Results &amp; Analytics
+        </span>
+      </div>
+
+      <!-- Export & Share Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          (click)="copyShareUrl()"
+          class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          {{ copiedLink() ? 'Copied Link!' : 'Copy Form Link' }}
+        </button>
+        <button
+          type="button"
+          (click)="exportCsv()"
+          [disabled]="exportingCsv() || !analytics()"
+          class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60">
+          {{ exportingCsv() ? 'Exporting...' : 'Export to CSV' }}
+        </button>
+        <button
+          type="button"
+          (click)="exportGoogleFormsStub()"
+          [disabled]="loadingGoogleStub() || !analytics()"
+          class="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100">
+          Google Forms Export (Stub)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    @if (errorMessage()) {
+      <div class="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="grid gap-4 sm:grid-cols-4">
+        @for (card of [1, 2, 3, 4]; track card) {
+          <div class="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white p-5"></div>
+        }
+      </div>
+    } @else if (analytics()) {
+      <!-- KPI Row -->
+      <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Responses</div>
+          <div class="mt-2 text-3xl font-bold text-slate-900">{{ analytics()!.totalResponses }}</div>
+          <div class="mt-1 text-xs text-slate-500">Stored in MySQL</div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Avg Completion Rate</div>
+          <div class="mt-2 text-3xl font-bold text-blue-600">{{ analytics()!.averageCompletionRate }}%</div>
+          <div class="mt-1 text-xs text-slate-500">Across all form questions</div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Questions</div>
+          <div class="mt-2 text-3xl font-bold text-slate-900">{{ analytics()!.questionBreakdowns.length }}</div>
+          <div class="mt-1 text-xs text-slate-500">Live schema fields</div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Email Collection</div>
+          <div class="mt-2 text-xl font-bold text-slate-900">
+            {{ analytics()!.collectEmail ? 'Mandatory' : 'Optional' }}
+          </div>
+          <div class="mt-1 text-xs text-slate-500">
+            {{ analytics()!.respondentSummaries.length }} respondent records
+          </div>
+        </div>
+      </section>
+
+      <!-- View Tabs -->
+      <div class="mt-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-3">
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            (click)="activeTab.set('summary')"
+            [class]="activeTab() === 'summary' ? 'rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white' : 'rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50'">
+            Summary &amp; Charts
+          </button>
+          <button
+            type="button"
+            (click)="activeTab.set('emails')"
+            [class]="activeTab() === 'emails' ? 'rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white' : 'rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50'">
+            Email Breakdown ({{ analytics()!.respondentSummaries.length }})
+          </button>
+        </div>
+
+        <button
+          type="button"
+          (click)="loadAnalytics()"
+          class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+          Refresh Analytics
+        </button>
+      </div>
+
+      @if (activeTab() === 'summary') {
+        <!-- Timeline + Per-Question Completion Charts -->
+        <section class="mt-6 grid gap-6 lg:grid-cols-2">
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-sm font-bold text-slate-900">Submissions Over Time</h2>
+            <p class="mt-0.5 text-xs text-slate-500">Daily response volume by UTC submission date</p>
+            @if (timelineLabels().length > 0) {
+              <div class="mt-4">
+                <app-analytics-chart
+                  [labels]="timelineLabels()"
+                  [values]="timelineValues()"
+                  kind="bar"
+                  datasetLabel="Submissions"
+                  [height]="220"
+                />
+              </div>
+            } @else {
+              <div class="mt-6 rounded-xl bg-slate-50 p-8 text-center text-xs text-slate-500">
+                No submissions recorded yet. Share your public form to start collecting responses.
+              </div>
+            }
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-sm font-bold text-slate-900">Question Completion Rate (%)</h2>
+            <p class="mt-0.5 text-xs text-slate-500">Percentage of respondents answering each question</p>
+            @if (completionQuestionLabels().length > 0) {
+              <div class="mt-4">
+                <app-analytics-chart
+                  [labels]="completionQuestionLabels()"
+                  [values]="completionQuestionRates()"
+                  kind="bar"
+                  datasetLabel="Completion %"
+                  [height]="220"
+                />
+              </div>
+            } @else {
+              <div class="mt-6 rounded-xl bg-slate-50 p-8 text-center text-xs text-slate-500">
+                No questions found on this form.
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- Per-Question Breakdowns -->
+        <section class="mt-8 space-y-6">
+          <h2 class="text-lg font-bold text-slate-900">Question-by-Question Breakdown</h2>
+
+          @for (qb of analytics()!.questionBreakdowns; track qb.questionId; let idx = $index) {
+            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-600">
+                      Q{{ idx + 1 }} · {{ qb.type }}
+                    </span>
+                    <span class="text-xs text-slate-500">
+                      {{ qb.totalAnswered }} answered ({{ qb.responseRate }}%)
+                    </span>
+                  </div>
+                  <h3 class="mt-1.5 text-base font-bold text-slate-900">{{ qb.questionText }}</h3>
+                </div>
+
+                @if (qb.averageRating !== null && qb.averageRating !== undefined) {
+                  <div class="rounded-xl bg-amber-50 px-4 py-2 text-right">
+                    <div class="text-[11px] font-semibold uppercase text-amber-700">Average Rating</div>
+                    <div class="text-xl font-bold text-amber-600">{{ qb.averageRating }} / 5.0 ★</div>
+                  </div>
+                }
+              </div>
+
+              @if (isChoiceOrRating(qb)) {
+                <div class="mt-5 grid items-center gap-6 md:grid-cols-2">
+                  <app-analytics-chart
+                    [labels]="optionLabels(qb)"
+                    [values]="optionValues(qb)"
+                    [kind]="chartKindFor(qb)"
+                    datasetLabel="Count"
+                    [height]="230"
+                  />
+
+                  <div class="space-y-2.5">
+                    @for (opt of qb.optionCounts; track opt.option) {
+                      <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                        <div class="flex items-center justify-between text-xs font-semibold text-slate-800">
+                          <span>{{ qb.type === 'RATING_1_TO_5' ? opt.option + ' Star' : opt.option }}</span>
+                          <span>{{ opt.count }} ({{ opt.percentage }}%)</span>
+                        </div>
+                        <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div class="h-full rounded-full bg-blue-600" [style.width.%]="opt.percentage"></div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </div>
+              } @else {
+                <!-- Text Answer Cards -->
+                @if (qb.textResponses.length === 0) {
+                  <p class="mt-4 text-xs text-slate-400">No text responses yet.</p>
+                } @else {
+                  <div class="mt-4 grid max-h-80 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 custom-scrollbar">
+                    @for (item of qb.textResponses; track item.submissionId) {
+                      <div class="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5">
+                        <p class="text-xs leading-relaxed text-slate-800">{{ item.answerValue }}</p>
+                        <div class="mt-2.5 flex items-center justify-between border-t border-slate-200/70 pt-2 text-[11px] text-slate-500">
+                          <span class="font-medium text-indigo-700">{{ item.respondentEmail }}</span>
+                          <span>{{ item.submittedAt | date: 'short' }}</span>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              }
+            </div>
+          }
+        </section>
+      } @else {
+        <!-- EMAIL BREAKDOWN VIEW -->
+        <section class="mt-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div class="relative flex-1 min-w-[240px]">
+              <input
+                type="search"
+                [ngModel]="searchQuery()"
+                (ngModelChange)="searchQuery.set($event)"
+                placeholder="Search respondent email or answer keywords..."
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:bg-white"
+              />
+            </div>
+            <div class="text-xs font-medium text-slate-500">
+              Showing {{ filteredRespondents().length }} of {{ analytics()!.respondentSummaries.length }} respondents
+            </div>
+          </div>
+
+          <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+                <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th class="px-5 py-3.5">Respondent Email</th>
+                    <th class="px-5 py-3.5">Submitted</th>
+                    <th class="px-5 py-3.5">Completion</th>
+                    <th class="px-5 py-3.5">First Answer Preview</th>
+                    <th class="px-5 py-3.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  @if (filteredRespondents().length === 0) {
+                    <tr>
+                      <td colspan="5" class="px-5 py-10 text-center text-sm text-slate-400">
+                        No matching respondent submissions found.
+                      </td>
+                    </tr>
+                  } @else {
+                    @for (sub of filteredRespondents(); track sub.id) {
+                      <tr
+                        (click)="openRespondentDrawer(sub)"
+                        class="cursor-pointer transition hover:bg-indigo-50/50"
+                        [class.bg-indigo-50]="selectedSubmission()?.id === sub.id">
+                        <td class="px-5 py-3.5 font-semibold text-indigo-700">
+                          {{ sub.respondentEmail }}
+                        </td>
+                        <td class="px-5 py-3.5 text-xs text-slate-500">
+                          {{ sub.submittedAt | date: 'medium' }}
+                        </td>
+                        <td class="px-5 py-3.5">
+                          <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                            {{ sub.answeredCount }} / {{ sub.totalQuestions }} answered
+                          </span>
+                        </td>
+                        <td class="max-w-xs truncate px-5 py-3.5 text-xs text-slate-600">
+                          {{ sub.answers.at(0)?.answerValue || '—' }}
+                        </td>
+                        <td class="px-5 py-3.5 text-right">
+                          <button
+                            type="button"
+                            (click)="openRespondentDrawer(sub); $event.stopPropagation()"
+                            class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white">
+                            Inspect
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      }
+    }
+  </main>
+
+  <!-- Expandable Respondent Email Drawer -->
+  @if (selectedSubmission()) {
+    <div class="fixed inset-0 z-40 flex justify-end bg-slate-900/40 backdrop-blur-sm" (click)="closeDrawer()">
+      <aside
+        class="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl"
+        (click)="$event.stopPropagation()">
+        <div class="flex items-start justify-between border-b border-slate-200 px-6 py-5">
+          <div>
+            <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700">
+              Submission #{{ selectedSubmission()!.id }}
+            </span>
+            <h2 class="mt-2 text-lg font-bold text-slate-900 break-all">
+              {{ selectedSubmission()!.respondentEmail }}
+            </h2>
+            <p class="mt-0.5 text-xs text-slate-500">
+              Submitted {{ selectedSubmission()!.submittedAt | date: 'medium' }}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            (click)="closeDrawer()"
+            class="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+            Close
+          </button>
+        </div>
+
+        <div class="custom-scrollbar flex-1 space-y-4 overflow-y-auto p-6">
+          @for (ans of selectedSubmission()!.answers; track ans.questionId) {
+            <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-500">{{ ans.questionText }}</span>
+                <span class="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                  {{ ans.questionType }}
+                </span>
+              </div>
+
+              @if (ans.selectedValues.length > 0) {
+                <div class="mt-2.5 flex flex-wrap gap-1.5">
+                  @for (chip of ans.selectedValues; track chip) {
+                    <span class="rounded-full bg-indigo-100 px-2.5 py-1 text-xs font-semibold text-indigo-800">
+                      {{ chip }}
+                    </span>
+                  }
+                </div>
+              } @else {
+                <p class="mt-2 whitespace-pre-line text-sm font-medium text-slate-900">
+                  {{ ans.answerValue || '—' }}
+                </p>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="flex items-center justify-between border-t border-slate-200 px-6 py-3.5">
+          <button
+            type="button"
+            (click)="navigateDrawer(-1)"
+            class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            ← Previous Respondent
+          </button>
+          <button
+            type="button"
+            (click)="navigateDrawer(1)"
+            class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            Next Respondent →
+          </button>
+        </div>
+      </aside>
+    </div>
+  }
+
+  <!-- Google Forms API Stub Modal -->
+  @if (googleExportPreview()) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" (click)="googleExportPreview.set(null)">
+      <div class="w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 class="text-base font-bold text-slate-900">Google Forms API Export Stub</h3>
+          <button
+            type="button"
+            (click)="googleExportPreview.set(null)"
+            class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600">
+            Close
+          </button>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-slate-600">
+          {{ googleExportPreview()!.message }}
+        </p>
+        <pre class="custom-scrollbar mt-4 max-h-80 overflow-auto rounded-2xl bg-slate-900 p-4 font-mono text-xs text-slate-100">{{ googleExportPreview()!.googleFormsPayload | json }}</pre>
+      </div>
+    </div>
+  }
+</div>

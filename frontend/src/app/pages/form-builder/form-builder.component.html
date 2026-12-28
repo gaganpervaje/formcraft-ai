@@ -1,0 +1,729 @@
+<div class="flex h-screen flex-col bg-slate-100 text-slate-900">
+  <!-- Studio Header -->
+  <header class="z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2.5 shadow-sm sm:px-6">
+    <div class="flex items-center gap-3">
+      <a routerLink="/"
+         class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-50"
+         title="Back to All Forms">
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+      </a>
+      <div class="min-w-0">
+        <input
+          type="text"
+          [(ngModel)]="title"
+          aria-label="Form title"
+          class="max-w-[220px] truncate rounded-lg border border-transparent px-2 py-1 text-sm font-bold text-slate-900 hover:border-slate-200 focus:border-blue-500 focus:outline-none sm:max-w-xs"
+        />
+        <div class="px-2 text-[11px] text-slate-400">
+          @if (slug()) {
+            <span class="font-mono">/forms/{{ slug() }}</span>
+          } @else {
+            <span>Draft · Not saved yet</span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Mode Switch -->
+    <div class="flex items-center rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+      <span class="rounded-lg bg-white px-3.5 py-1.5 text-slate-900 shadow-sm">
+        Studio Editor
+      </span>
+      @if (formId()) {
+        <a [routerLink]="['/builder', formId(), 'results']"
+           class="rounded-lg px-3.5 py-1.5 text-slate-600 transition hover:text-slate-900">
+          Results &amp; Analytics
+        </a>
+      } @else {
+        <span class="cursor-not-allowed px-3.5 py-1.5 text-slate-400" title="Save form first to inspect results">
+          Results &amp; Analytics
+        </span>
+      }
+    </div>
+
+    <!-- Right Actions -->
+    <div class="flex items-center gap-2">
+      @if (slug()) {
+        <button
+          type="button"
+          (click)="copyShareUrl()"
+          class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+          {{ copiedShare() ? 'Link Copied!' : 'Copy Share URL' }}
+        </button>
+        <a [routerLink]="['/forms', slug()]"
+           target="_blank"
+           class="hidden rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:inline-flex">
+          Preview
+        </a>
+      }
+      <button
+        type="button"
+        (click)="saveForm()"
+        [disabled]="saving()"
+        class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60">
+        @if (saving()) {
+          <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+          <span>Saving...</span>
+        } @else {
+          <span>Save Form</span>
+        }
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast / Alert Strip -->
+  @if (statusMessage() || errorMessage()) {
+    <div class="border-b border-slate-200 bg-white px-6 py-2 text-xs">
+      @if (statusMessage()) {
+        <div class="flex items-center gap-2 font-medium text-emerald-700">
+          <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+          {{ statusMessage() }}
+        </div>
+      }
+      @if (errorMessage()) {
+        <div class="flex flex-wrap items-center justify-between gap-2 font-medium text-rose-700">
+          <span>{{ errorMessage() }}</span>
+          @if (aiKeyMissing()) {
+            <button
+              type="button"
+              (click)="loadOfflineSampleTemplate()"
+              class="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-100">
+              Load Local Sample Template Instead
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Split Screen Studio -->
+  <div class="flex flex-1 flex-col overflow-hidden lg:flex-row">
+    <!-- LEFT PANEL: AI Agent + Canva Visual Customizer -->
+    <aside class="flex w-full flex-col border-b border-slate-200 bg-white lg:w-[390px] lg:shrink-0 lg:border-b-0 lg:border-r">
+      <!-- Panel Tabs -->
+      <div class="grid grid-cols-3 border-b border-slate-200 text-xs font-semibold">
+        <button
+          type="button"
+          (click)="activeTab.set('ai')"
+          [class]="activeTab() === 'ai' ? 'border-b-2 border-blue-600 bg-blue-50/50 py-3 text-blue-700' : 'py-3 text-slate-500 hover:text-slate-800'">
+          AI Agent
+        </button>
+        <button
+          type="button"
+          (click)="activeTab.set('design')"
+          [class]="activeTab() === 'design' ? 'border-b-2 border-blue-600 bg-blue-50/50 py-3 text-blue-700' : 'py-3 text-slate-500 hover:text-slate-800'">
+          Canva Design
+        </button>
+        <button
+          type="button"
+          (click)="activeTab.set('settings')"
+          [class]="activeTab() === 'settings' ? 'border-b-2 border-blue-600 bg-blue-50/50 py-3 text-blue-700' : 'py-3 text-slate-500 hover:text-slate-800'">
+          Fields &amp; Rules
+        </button>
+      </div>
+
+      <!-- Panel Body -->
+      <div class="custom-scrollbar flex-1 overflow-y-auto p-5">
+        @if (activeTab() === 'ai') {
+          <div class="space-y-5">
+            <div class="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/80 to-blue-50/70 p-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-slate-900">Gemini AI Form Generator</h2>
+                <span class="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                  Gemini
+                </span>
+              </div>
+              <p class="mt-1 text-xs leading-relaxed text-slate-600">
+                Describe the form you need. Gemini returns structured fields, validation flags, and choice options directly onto your live canvas.
+              </p>
+
+              <textarea
+                rows="3"
+                [(ngModel)]="aiPrompt"
+                placeholder="e.g., College hackathon registration form with track selection and tech stack..."
+                class="mt-3 w-full rounded-xl border border-indigo-200 bg-white px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none"></textarea>
+
+              <button
+                type="button"
+                (click)="generateWithAi()"
+                [disabled]="aiGenerating()"
+                class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60">
+                @if (aiGenerating()) {
+                  <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                  <span>Generating Form Structure...</span>
+                } @else {
+                  <span>Generate Form with AI</span>
+                }
+              </button>
+
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                @for (chip of ['College hackathon registration form', 'Event feedback survey', 'Customer product research']; track chip) {
+                  <button
+                    type="button"
+                    (click)="aiPrompt = chip"
+                    class="rounded-full border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-medium text-indigo-700 transition hover:bg-indigo-50">
+                    {{ chip }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Auto-Suggest Follow-Up Questions -->
+            <div class="rounded-2xl border border-slate-200 bg-white p-4">
+              <h3 class="text-sm font-bold text-slate-900">AI Follow-Up Assistant</h3>
+              <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                Analyzes your current title &amp; {{ questions().length }} questions to append 3–5 complementary follow-up questions.
+              </p>
+              <button
+                type="button"
+                (click)="suggestMoreQuestions()"
+                [disabled]="aiSuggesting()"
+                class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60">
+                @if (aiSuggesting()) {
+                  <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                  <span>Suggesting Questions...</span>
+                } @else {
+                  <span>Auto-Suggest More Questions</span>
+                }
+              </button>
+            </div>
+          </div>
+        } @else if (activeTab() === 'design') {
+          <div class="space-y-6">
+            <!-- Preset Themes -->
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Preset Themes</h3>
+              <div class="mt-2.5 grid grid-cols-2 gap-2.5">
+                @for (preset of themePresets; track preset.id) {
+                  <button
+                    type="button"
+                    (click)="applyPreset(preset)"
+                    [class]="'flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition ' + (theme().preset === preset.id ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600' : 'border-slate-200 hover:border-slate-300')">
+                    <span
+                      class="h-7 w-7 shrink-0 rounded-lg border border-black/10 shadow-inner"
+                      [style.background]="preset.theme.backgroundType === 'gradient' ? preset.theme.backgroundGradient : preset.theme.backgroundColor">
+                    </span>
+                    <span class="text-xs font-semibold text-slate-800 leading-tight">{{ preset.label }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Background Customization -->
+            <div class="border-t border-slate-100 pt-5">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Background</h3>
+              <div class="mt-2.5 grid grid-cols-3 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+                <button
+                  type="button"
+                  (click)="patchTheme({ backgroundType: 'solid' })"
+                  [class]="theme().backgroundType === 'solid' ? 'rounded-lg bg-white py-1.5 text-slate-900 shadow-sm' : 'py-1.5 text-slate-500'">
+                  Solid
+                </button>
+                <button
+                  type="button"
+                  (click)="patchTheme({ backgroundType: 'gradient' })"
+                  [class]="theme().backgroundType === 'gradient' ? 'rounded-lg bg-white py-1.5 text-slate-900 shadow-sm' : 'py-1.5 text-slate-500'">
+                  Gradient
+                </button>
+                <button
+                  type="button"
+                  (click)="patchTheme({ backgroundType: 'image' })"
+                  [class]="theme().backgroundType === 'image' ? 'rounded-lg bg-white py-1.5 text-slate-900 shadow-sm' : 'py-1.5 text-slate-500'">
+                  Image
+                </button>
+              </div>
+
+              @if (theme().backgroundType === 'solid') {
+                <div class="mt-3 space-y-2.5">
+                  <div class="flex flex-wrap gap-2">
+                    @for (swatch of solidSwatches; track swatch) {
+                      <button
+                        type="button"
+                        (click)="patchTheme({ backgroundColor: swatch })"
+                        class="h-7 w-7 rounded-full border border-slate-300 transition hover:scale-110"
+                        [style.backgroundColor]="swatch"
+                        [class.ring-2]="theme().backgroundColor === swatch"
+                        [class.ring-blue-600]="theme().backgroundColor === swatch">
+                      </button>
+                    }
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <input
+                      type="color"
+                      [ngModel]="theme().backgroundColor"
+                      (ngModelChange)="patchTheme({ backgroundColor: $event })"
+                      class="h-9 w-12 cursor-pointer rounded-lg border border-slate-200 bg-white p-0.5"
+                    />
+                    <input
+                      type="text"
+                      [ngModel]="theme().backgroundColor"
+                      (ngModelChange)="patchTheme({ backgroundColor: $event })"
+                      class="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+              } @else if (theme().backgroundType === 'gradient') {
+                <div class="mt-3 grid grid-cols-3 gap-2">
+                  @for (grad of gradientPresets; track grad.name) {
+                    <button
+                      type="button"
+                      (click)="patchTheme({ backgroundGradient: grad.value })"
+                      class="group relative h-12 overflow-hidden rounded-xl border border-black/10"
+                      [style.background]="grad.value"
+                      [class.ring-2]="theme().backgroundGradient === grad.value"
+                      [class.ring-blue-600]="theme().backgroundGradient === grad.value">
+                      <span class="absolute inset-x-0 bottom-0 bg-black/45 px-1 py-0.5 text-[10px] font-medium text-white truncate">
+                        {{ grad.name }}
+                      </span>
+                    </button>
+                  }
+                </div>
+              } @else {
+                <div class="mt-3 space-y-2.5">
+                  <input
+                    type="url"
+                    [ngModel]="theme().backgroundImageUrl"
+                    (ngModelChange)="patchTheme({ backgroundImageUrl: $event })"
+                    placeholder="Paste background image URL..."
+                    class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  />
+                  <label class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                    <span>{{ uploadingMedia() ? 'Uploading...' : 'Upload Background Image' }}</span>
+                    <input type="file" accept="image/*" class="hidden" (change)="uploadImageFor('background', $event)" />
+                  </label>
+                </div>
+              }
+            </div>
+
+            <!-- Header Banner -->
+            <div class="border-t border-slate-100 pt-5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Header Banner</h3>
+                @if (theme().bannerUrl) {
+                  <button
+                    type="button"
+                    (click)="patchTheme({ bannerUrl: '' })"
+                    class="text-xs font-semibold text-rose-600 hover:underline">
+                    Remove
+                  </button>
+                }
+              </div>
+
+              <div class="mt-2.5 grid grid-cols-2 gap-2">
+                @for (b of bannerPresets; track b.name) {
+                  <button
+                    type="button"
+                    (click)="patchTheme({ bannerUrl: b.url })"
+                    class="relative h-12 overflow-hidden rounded-xl border border-slate-200"
+                    [class.ring-2]="theme().bannerUrl === b.url"
+                    [class.ring-blue-600]="theme().bannerUrl === b.url">
+                    <img [src]="b.url" [alt]="b.name" class="h-full w-full object-cover" />
+                    <span class="absolute inset-x-0 bottom-0 bg-black/50 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                      {{ b.name }}
+                    </span>
+                  </button>
+                }
+              </div>
+
+              <div class="mt-2.5 space-y-2">
+                <input
+                  type="url"
+                  [ngModel]="theme().bannerUrl"
+                  (ngModelChange)="patchTheme({ bannerUrl: $event })"
+                  placeholder="Or paste custom banner image URL..."
+                  class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                />
+                <label class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                  <span>{{ uploadingMedia() ? 'Uploading...' : 'Upload Header Banner' }}</span>
+                  <input type="file" accept="image/*" class="hidden" (change)="uploadImageFor('banner', $event)" />
+                </label>
+
+                <div>
+                  <div class="flex items-center justify-between text-xs text-slate-600">
+                    <span>Banner Overlay Opacity</span>
+                    <span class="font-mono font-semibold">{{ (theme().bannerOverlayOpacity * 100) | number: '1.0-0' }}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="0.85"
+                    step="0.05"
+                    [ngModel]="theme().bannerOverlayOpacity"
+                    (ngModelChange)="patchTheme({ bannerOverlayOpacity: +$event })"
+                    class="mt-1 w-full accent-blue-600"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Typography, Colors & Card Style -->
+            <div class="space-y-4 border-t border-slate-100 pt-5">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Typography</h3>
+                <select
+                  [ngModel]="theme().fontFamily"
+                  (ngModelChange)="patchTheme({ fontFamily: $event })"
+                  class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800">
+                  @for (font of fontOptions; track font.value) {
+                    <option [value]="font.value">{{ font.label }}</option>
+                  }
+                </select>
+              </div>
+
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Card Style</h3>
+                <div class="mt-2 grid grid-cols-2 gap-2">
+                  @for (cs of cardStyleOptions; track cs.value) {
+                    <button
+                      type="button"
+                      (click)="patchTheme({ cardStyle: cs.value })"
+                      [class]="'rounded-xl border p-2.5 text-left transition ' + (theme().cardStyle === cs.value ? 'border-blue-600 bg-blue-50/70' : 'border-slate-200 hover:border-slate-300')">
+                      <div class="text-xs font-semibold text-slate-800">{{ cs.label }}</div>
+                      <div class="mt-0.5 text-[10px] text-slate-500">{{ cs.description }}</div>
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Accent &amp; Surface Colors</h3>
+                <div class="mt-2 flex flex-wrap gap-2">
+                  @for (swatch of accentSwatches; track swatch) {
+                    <button
+                      type="button"
+                      (click)="patchTheme({ accentColor: swatch })"
+                      class="h-6 w-6 rounded-full border border-black/10"
+                      [style.backgroundColor]="swatch"
+                      [class.ring-2]="theme().accentColor === swatch"
+                      [class.ring-slate-900]="theme().accentColor === swatch">
+                    </button>
+                  }
+                </div>
+                <div class="mt-2.5 grid grid-cols-2 gap-2">
+                  <label class="flex items-center gap-2 rounded-xl border border-slate-200 p-2 text-xs">
+                    <input
+                      type="color"
+                      [ngModel]="theme().accentColor"
+                      (ngModelChange)="patchTheme({ accentColor: $event })"
+                      class="h-6 w-6 cursor-pointer rounded border-0 bg-transparent"
+                    />
+                    <span class="font-medium text-slate-700">Accent</span>
+                  </label>
+                  <label class="flex items-center gap-2 rounded-xl border border-slate-200 p-2 text-xs">
+                    <input
+                      type="color"
+                      [ngModel]="theme().cardColor"
+                      (ngModelChange)="patchTheme({ cardColor: $event })"
+                      class="h-6 w-6 cursor-pointer rounded border-0 bg-transparent"
+                    />
+                    <span class="font-medium text-slate-700">Card Surface</span>
+                  </label>
+                </div>
+                <div class="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    (click)="setCardContrastPreset('light')"
+                    class="flex-1 rounded-xl border border-slate-200 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                    Light Card Text
+                  </button>
+                  <button
+                    type="button"
+                    (click)="setCardContrastPreset('dark')"
+                    class="flex-1 rounded-xl border border-slate-200 bg-zinc-900 py-1.5 text-xs font-medium text-white hover:bg-zinc-800">
+                    Dark Card Text
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        } @else {
+          <!-- SETTINGS & FIELD PALETTE -->
+          <div class="space-y-6">
+            <div class="rounded-2xl border border-slate-200 p-4">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Collect Respondent Email</h3>
+                  <p class="mt-0.5 text-xs text-slate-500">
+                    Mandatory email input on the public form for per-email analytics.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  [(ngModel)]="collectEmail"
+                  class="h-5 w-5 rounded accent-blue-600"
+                />
+              </div>
+            </div>
+
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Quick Add Question Type</h3>
+              <div class="mt-2.5 grid grid-cols-1 gap-2">
+                @for (meta of questionTypeMeta; track meta.type) {
+                  <button
+                    type="button"
+                    (click)="addQuestion(meta.type)"
+                    class="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-left text-xs font-semibold text-slate-800 transition hover:border-blue-500 hover:bg-blue-50/50">
+                    <span>+ {{ meta.label }}</span>
+                    <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[10px] text-slate-500">
+                      {{ meta.shortLabel }}
+                    </span>
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    </aside>
+
+    <!-- RIGHT/CENTER LIVE INTERACTIVE CANVAS -->
+    <main class="custom-scrollbar flex-1 overflow-y-auto px-4 py-8 sm:px-8" [ngStyle]="canvasBackgroundStyle()">
+      <div class="mx-auto max-w-2xl space-y-5" [ngStyle]="canvasFontStyle()">
+        @if (loading()) {
+          <div class="rounded-3xl bg-white/95 p-10 text-center shadow-xl">
+            <div class="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
+            <p class="mt-3 text-sm font-medium text-slate-600">Loading studio canvas...</p>
+          </div>
+        } @else {
+          <!-- Live Form Title & Banner Card -->
+          <div [class]="cardClasses() + ' overflow-hidden'" [ngStyle]="cardInlineStyle()">
+            @if (theme().bannerUrl) {
+              <div class="relative h-44 w-full overflow-hidden sm:h-48">
+                <img [src]="theme().bannerUrl" alt="Header banner" class="h-full w-full object-cover" />
+                <div
+                  class="absolute inset-0"
+                  [style.backgroundColor]="'rgba(15, 23, 42, ' + theme().bannerOverlayOpacity + ')'">
+                </div>
+              </div>
+            } @else {
+              <div class="h-2.5 w-full" [style.backgroundColor]="theme().accentColor"></div>
+            }
+
+            <div class="p-6 sm:p-7">
+              <input
+                type="text"
+                [(ngModel)]="title"
+                placeholder="Form Title"
+                class="w-full border-0 bg-transparent text-2xl font-bold tracking-tight outline-none focus:ring-0 sm:text-3xl"
+                [style.color]="theme().textColor"
+              />
+              <textarea
+                rows="2"
+                [(ngModel)]="description"
+                placeholder="Add a helpful form description..."
+                class="mt-2 w-full resize-none border-0 bg-transparent text-sm leading-relaxed outline-none focus:ring-0"
+                [style.color]="theme().mutedTextColor"></textarea>
+
+              @if (collectEmail) {
+                <div class="mt-4 flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs"
+                     [style.borderColor]="darkCard() ? '#3f3f46' : '#e2e8f0'"
+                     [style.backgroundColor]="theme().accentColor + '12'">
+                  <span class="font-semibold" [style.color]="theme().accentColor">
+                    Respondent Email Address (Mandatory on Public Form)
+                  </span>
+                  <span class="rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                        [style.backgroundColor]="theme().accentColor">
+                    REQUIRED
+                  </span>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Interactive Editable Question Cards -->
+          @for (q of questions(); track q.clientId || q.id || $index; let i = $index) {
+            <div
+              draggable="true"
+              (dragstart)="onDragStart(i)"
+              (dragover)="onDragOver($event)"
+              (drop)="onDrop(i)"
+              (click)="selectedQuestionIdx.set(i)"
+              [class]="cardClasses() + ' relative cursor-pointer p-5 sm:p-6 transition-all'"
+              [ngStyle]="cardInlineStyle()"
+              [style.outline]="selectedQuestionIdx() === i ? '2px solid ' + theme().accentColor : 'none'">
+              <!-- Card Top Controls -->
+              <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="cursor-grab rounded-lg px-1.5 py-0.5 text-xs opacity-50 hover:opacity-100" title="Drag to reorder">
+                    ⋮⋮
+                  </span>
+                  <span class="text-xs font-bold opacity-60">Q{{ i + 1 }}</span>
+                  @if (q.justSuggested) {
+                    <span class="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                      AI
+                    </span>
+                  }
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <select
+                    [ngModel]="q.type"
+                    (ngModelChange)="onQuestionTypeChange(q, $event)"
+                    (click)="$event.stopPropagation()"
+                    class="rounded-lg border px-2.5 py-1 text-xs font-medium outline-none"
+                    [style.backgroundColor]="darkCard() ? '#27272a' : '#f8fafc'"
+                    [style.borderColor]="darkCard() ? '#3f3f46' : '#e2e8f0'"
+                    [style.color]="theme().textColor">
+                    @for (meta of questionTypeMeta; track meta.type) {
+                      <option [value]="meta.type">{{ meta.shortLabel }}</option>
+                    }
+                  </select>
+
+                  <button
+                    type="button"
+                    (click)="moveQuestion(i, -1, $event)"
+                    [disabled]="i === 0"
+                    title="Move up"
+                    class="rounded-lg border px-2 py-1 text-xs font-semibold disabled:opacity-30"
+                    [style.borderColor]="darkCard() ? '#3f3f46' : '#e2e8f0'">
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    (click)="moveQuestion(i, 1, $event)"
+                    [disabled]="i === questions().length - 1"
+                    title="Move down"
+                    class="rounded-lg border px-2 py-1 text-xs font-semibold disabled:opacity-30"
+                    [style.borderColor]="darkCard() ? '#3f3f46' : '#e2e8f0'">
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    (click)="duplicateQuestion(i, $event)"
+                    title="Duplicate question"
+                    class="rounded-lg border px-2 py-1 text-xs font-semibold"
+                    [style.borderColor]="darkCard() ? '#3f3f46' : '#e2e8f0'">
+                    Copy
+                  </button>
+                  <button
+                    type="button"
+                    (click)="removeQuestion(i, $event)"
+                    title="Delete question"
+                    class="rounded-lg border border-rose-300 px-2 py-1 text-xs font-semibold text-rose-500 hover:bg-rose-500/10">
+                    Del
+                  </button>
+                </div>
+              </div>
+
+              <!-- Question Prompt Input -->
+              <div class="flex items-start gap-3">
+                <input
+                  type="text"
+                  [(ngModel)]="q.questionText"
+                  placeholder="Enter your question..."
+                  class="flex-1 border-b border-transparent bg-transparent pb-1 text-base font-semibold outline-none focus:border-blue-500"
+                  [style.color]="theme().textColor"
+                />
+                <label class="flex shrink-0 items-center gap-1.5 text-xs font-medium opacity-80" (click)="$event.stopPropagation()">
+                  <input type="checkbox" [(ngModel)]="q.required" class="h-4 w-4 rounded" [style.accentColor]="theme().accentColor" />
+                  Required
+                </label>
+              </div>
+
+              <!-- Live Field Preview / Option Editor -->
+              <div class="mt-4">
+                @if (supportsOptions(q.type)) {
+                  <div class="space-y-2">
+                    @for (opt of q.options; track trackByIndex($index); let optIdx = $index) {
+                      <div class="flex items-center gap-2">
+                        @if (q.type === 'MCQ') {
+                          <span class="h-4 w-4 shrink-0 rounded-full border-2" [style.borderColor]="theme().accentColor"></span>
+                        } @else if (q.type === 'CHECKBOX') {
+                          <span class="h-4 w-4 shrink-0 rounded border-2" [style.borderColor]="theme().accentColor"></span>
+                        } @else {
+                          <span class="w-5 shrink-0 text-xs font-bold opacity-50">{{ optIdx + 1 }}.</span>
+                        }
+                        <input
+                          type="text"
+                          [(ngModel)]="q.options[optIdx]"
+                          placeholder="Option label"
+                          class="flex-1 rounded-lg border px-3 py-1.5 text-xs outline-none"
+                          [style.backgroundColor]="darkCard() ? '#27272a' : '#f8fafc'"
+                          [style.borderColor]="darkCard() ? '#3f3f46' : '#e2e8f0'"
+                          [style.color]="theme().textColor"
+                        />
+                        @if (q.options.length > 1) {
+                          <button
+                            type="button"
+                            (click)="removeOption(q, optIdx)"
+                            class="rounded-lg px-2 py-1 text-xs text-rose-500 hover:bg-rose-500/10">
+                            ✕
+                          </button>
+                        }
+                      </div>
+                    }
+                    <button
+                      type="button"
+                      (click)="addOption(q)"
+                      class="mt-1 inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+                      [style.color]="theme().accentColor">
+                      + Add Option
+                    </button>
+                  </div>
+                } @else if (q.type === 'RATING_1_TO_5') {
+                  <div class="flex items-center gap-2">
+                    @for (n of [1, 2, 3, 4, 5]; track n) {
+                      <span
+                        class="flex h-9 w-9 items-center justify-center rounded-xl border text-xs font-bold opacity-75"
+                        [style.borderColor]="theme().accentColor"
+                        [style.color]="theme().accentColor">
+                        {{ n }}
+                      </span>
+                    }
+                  </div>
+                } @else if (q.type === 'LONG_TEXT') {
+                  <div class="rounded-xl border border-dashed px-3.5 py-3 text-xs opacity-60"
+                       [style.borderColor]="darkCard() ? '#52525b' : '#cbd5e1'">
+                    Long paragraph response area...
+                  </div>
+                } @else {
+                  <div class="rounded-xl border border-dashed px-3.5 py-2.5 text-xs opacity-60"
+                       [style.borderColor]="darkCard() ? '#52525b' : '#cbd5e1'">
+                    {{ q.type === 'EMAIL' ? 'respondent@domain.com' : 'Short text response...' }}
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Bottom Canvas Bar -->
+          <div [class]="cardClasses() + ' flex flex-wrap items-center justify-between gap-3 p-4'" [ngStyle]="cardInlineStyle()">
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                (click)="addQuestion('SHORT_TEXT')"
+                class="rounded-xl border px-3.5 py-2 text-xs font-semibold transition hover:opacity-85"
+                [style.borderColor]="theme().accentColor"
+                [style.color]="theme().accentColor">
+                + Add Question
+              </button>
+              <button
+                type="button"
+                (click)="suggestMoreQuestions()"
+                [disabled]="aiSuggesting()"
+                class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60"
+                [style.backgroundColor]="theme().accentColor">
+                @if (aiSuggesting()) {
+                  <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                  <span>Suggesting...</span>
+                } @else {
+                  <span>Auto-Suggest More Questions</span>
+                }
+              </button>
+            </div>
+
+            <button
+              type="button"
+              (click)="saveForm(true)"
+              [disabled]="saving()"
+              class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
+              Save &amp; Preview Public Form
+            </button>
+          </div>
+        }
+      </div>
+    </main>
+  </div>
+</div>
