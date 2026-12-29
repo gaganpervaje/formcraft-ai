@@ -148,6 +148,7 @@ class FormCraftApplicationTests {
     @Test
     void aiEndpointFailsGracefullyWhenGeminiKeyUnset() throws Exception {
         mockMvc.perform(post("/api/ai/generate-form")
+                        .header("Origin", "https://formcraft-ai-orpin.vercel.app")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"prompt\":\"Event feedback survey\"}"))
                 .andExpect(status().isServiceUnavailable())
