@@ -40,7 +40,7 @@ export class HomeFormsComponent implements OnInit {
       },
       error: () => {
         this.errorMessage.set(
-          'Could not connect to the Spring Boot API on port 8080. Make sure the backend server and MySQL are running.'
+          'Could not reach the Spring Boot backend API (/api). If you are viewing a static Vercel deployment, deploy /backend + MySQL (e.g. Railway or Cloud Run) and add an /api/* rewrite in frontend/vercel.json — or run the backend locally on port 8080.'
         );
         this.loading.set(false);
       }
